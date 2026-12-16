@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 from subprocess import CompletedProcess
 
 import pytest
@@ -13,12 +14,29 @@ def test_reference_entry():
     item = generate(0)
     a, b, c, d = item["parts"]
     assert item["world"]["code"].split("};")[0].split() == [
-        "struct", "Entry", "{", "int", "*p;", "char", "c;", "int", "n;", "short", "s;"
+        "struct",
+        "Entry",
+        "{",
+        "int",
+        "*p;",
+        "char",
+        "c;",
+        "int",
+        "n;",
+        "short",
+        "s;",
     ]
-    assert a["layout"] == dict(
-        cells=["p"] * 8 + ["c"] + ["internal"] * 3 + ["n"] * 4 + ["s"] * 2 + ["tail"] * 6,
-        internal=3, tail=6, size=24,
-    )
+    assert a["layout"] == {
+        "cells": ["p"] * 8
+        + ["c"]
+        + ["internal"] * 3
+        + ["n"] * 4
+        + ["s"] * 2
+        + ["tail"] * 6,
+        "internal": 3,
+        "tail": 6,
+        "size": 24,
+    }
     assert b["answer"] == "16"
     assert c["answer"] == "items[2]->p = items[1]->p;"
     assert d["answer"] == "0x51f8"
@@ -51,21 +69,24 @@ def test_ten_thousand_seeds():
     assert len(shapes) >= 6
 
 
-@pytest.mark.parametrize(("path", "value"), [
-    (("world", "fields", 0, "align"), 4),
-    (("world", "fields", 1, "name"), "p"),
-    (("world", "code"), "#error invalid declaration"),
-    (("parts", 0, "layout", "cells", 9), "tail"),
-    (("parts", 0, "layout", "size"), 16),
-    (("parts", 1, "order"), ["p", "c", "n", "s"]),
-    (("parts", 1, "answer"), "24"),
-    (("parts", 2, "answer"), "items[1]->p = items[2]->p;"),
-    (("parts", 2, "source"), 6),
-    (("parts", 3, "answer"), "0x1"),
-    (("parts", 3, "index"), 8),
-    (("parts", 3, "explanation"), "Ignore tail padding."),
-    (("structuralFingerprint",), "different"),
-])
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("world", "fields", 0, "align"), 4),
+        (("world", "fields", 1, "name"), "p"),
+        (("world", "code"), "#error invalid declaration"),
+        (("parts", 0, "layout", "cells", 9), "tail"),
+        (("parts", 0, "layout", "size"), 16),
+        (("parts", 1, "order"), ["p", "c", "n", "s"]),
+        (("parts", 1, "answer"), "24"),
+        (("parts", 2, "answer"), "items[1]->p = items[2]->p;"),
+        (("parts", 2, "source"), 6),
+        (("parts", 3, "answer"), "0x1"),
+        (("parts", 3, "index"), 8),
+        (("parts", 3, "explanation"), "Ignore tail padding."),
+        (("structuralFingerprint",), "different"),
+    ],
+)
 def test_reject_mutations(path, value):
     item = generate(0)
     obj = item
@@ -76,11 +97,14 @@ def test_reject_mutations(path, value):
 
 
 def test_compiler_fails_closed(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(shutil, "which", lambda _: None)
     with pytest.raises(RuntimeError, match="compiler required"):
         verify_compiler([generate(0)])
     monkeypatch.setattr(shutil, "which", lambda _: "cc")
-    monkeypatch.setattr("subprocess.run", lambda *a, **kw: CompletedProcess([], 1, stderr="bad offset"))
+    monkeypatch.setattr(
+        "subprocess.run", lambda *a, **kw: CompletedProcess([], 1, stderr="bad offset")
+    )
     with pytest.raises(ValueError, match="bad offset"):
         verify_compiler([generate(0)])
     item = generate(0)
@@ -89,6 +113,10 @@ def test_compiler_fails_closed(monkeypatch):
         verify_compiler([item])
 
 
-@pytest.mark.skipif(not any(shutil.which(x) for x in ("cc", "gcc", "clang")), reason="C compiler unavailable")
+@pytest.mark.skipif(
+    sys.platform != "win32"
+    and not any(shutil.which(x) for x in ("cc", "gcc", "clang")),
+    reason="C compiler unavailable",
+)
 def test_c_abi():
     verify_compiler([generate(i) for i in range(100)])

@@ -13,11 +13,19 @@ def study():
         {
             "manifest": {
                 "course": "math125",
-                "development": [{"term": "2024au", "sha256": "a" * 64, "clusters": ["a1", "b2"]}],
-                "holdout": {"term": "2025au", "sha256": "b" * 64, "clusters": ["other"]},
+                "development": [
+                    {"term": "2024au", "sha256": "a" * 64, "clusters": ["a1", "b2"]}
+                ],
+                "holdout": {
+                    "term": "2025au",
+                    "sha256": "b" * 64,
+                    "clusters": ["other"],
+                },
                 "screened_against_archive": True,
             },
-            "roster": [{"id": f"p{i}", "baseline": 20 + i, "exposed": False} for i in range(24)],
+            "roster": [
+                {"id": f"p{i}", "baseline": 20 + i, "exposed": False} for i in range(24)
+            ],
         }
     )
 
@@ -26,12 +34,22 @@ def test_paired_allocation(study):
     result = allocate(study, 42)
     assert result == allocate(study, 42)
     assert result != allocate(study, 122)
-    assert len({p.id for pair in result.pairs for p in (pair.app, pair.comparison)}) == 24
-    assert all(abs(pair.app.baseline - pair.comparison.baseline) == 1 for pair in result.pairs)
+    assert (
+        len({p.id for pair in result.pairs for p in (pair.app, pair.comparison)}) == 24
+    )
+    assert all(
+        abs(pair.app.baseline - pair.comparison.baseline) == 1 for pair in result.pairs
+    )
 
 
 @pytest.mark.parametrize(
-    "key,value", [("term", "2024au"), ("term", "2018wi"), ("sha256", "a" * 64), ("clusters", ["b2"])]
+    "key,value",
+    [
+        ("term", "2024au"),
+        ("term", "2018wi"),
+        ("sha256", "a" * 64),
+        ("clusters", ["b2"]),
+    ],
 )
 def test_contamination(study, key, value):
     setattr(study.manifest.holdout, key, value)
@@ -94,7 +112,9 @@ def test_custodian_cli(study, tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main()
     assert original == allocation_file.read_bytes()
-    scores = [{"id": p.id, "covered": 52, "secondary": 46, "total": 50} for p in study.roster]
+    scores = [
+        {"id": p.id, "covered": 52, "secondary": 46, "total": 50} for p in study.roster
+    ]
     scores_file.write_text(json.dumps(scores), encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["pilot", "report", *files, str(scores_file)])
     main()

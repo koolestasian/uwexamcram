@@ -107,9 +107,24 @@ def _math_world(rng):
         lower, upper = 1, n
     scale = rng.choice([1, 2, -1])
     graph = {"points": points, "label": "Integrand", "xLabel": "x", "yLabel": "f(x)"}
-    params = {"start": start, "end": end, "lower": lower, "upper": upper, "scale": scale, "t": t}
-    world = {"kind": "graph", "graphs": [graph], "params": params, "intro": _math_intro(n)}
+    params = {
+        "start": start,
+        "end": end,
+        "lower": lower,
+        "upper": upper,
+        "scale": scale,
+        "t": t,
+    }
+    world = {
+        "kind": "graph",
+        "graphs": [graph],
+        "params": params,
+        "intro": _math_intro(n),
+    }
     orientation = "reverse" if start > end else "forward"
+    if rng.randrange(4) == 0:
+        params["corner"] = rng.choice(points[1:-1])[0]
+        orientation += "-knot"
     return world, f"ftc:{shape}:{orientation}:{'scaled' if scale != 1 else 'unit'}"
 
 
@@ -138,7 +153,9 @@ def _math_parts(world, audit):
     sample = f"{lo}+" + dx if lo else dx
     coeff = scale * width
     limit = rf"\lim_{{n\to\infty}}\sum_{{i=1}}^n \frac{{{coeff}}}{{n}}f\left({sample}\right)"
-    left, right = next((x, u) for (x, _), (u, _) in itertools.pairwise(points) if x < t < u)
+    left, right = next(
+        (x, u) for (x, _), (u, _) in itertools.pairwise(points) if x < t < u
+    )
     cuts = [min(a, b), *(x for x, _ in points if min(a, b) < x < max(a, b)), max(a, b)]
     if audit:
         contributions = [areas[r] - areas[l] for l, r in itertools.pairwise(cuts)]
@@ -147,6 +164,22 @@ def _math_parts(world, audit):
     terms = " + ".join(f"({value})" for value in contributions)
     if a > b:
         terms = rf"-\left[{terms}\right]"
+    query = p.get("corner", t)
+    reason = rf"The slope from $x={left}$ to $x={right}$ is ${slope}$."
+    if "corner" in p:
+        j = next(i for i, (x, _) in enumerate(points) if x == query)
+        if not 0 < j < len(points) - 1:
+            raise ValueError("not an interior vertex")
+        if audit:
+            before = _audit_values(points, query - 1)[0]
+            after = _audit_values(points, query + 1)[0]
+        else:
+            before = _slope_value(points, query - 1)[0]
+            after = _slope_value(points, query + 1)[0]
+        slope = before if before == after else "DNE"
+        reason = f"The left slope is {before} and the right slope is {after}. " + (
+            "They agree." if before == after else "The derivative does not exist."
+        )
     return [
         _number(
             "A",
@@ -180,10 +213,10 @@ def _math_parts(world, audit):
         _number(
             "D",
             "accumulation-curvature",
-            rf"Compute $g''({t})$.",
+            rf"Compute $g''({query})$. Use DNE if undefined.",
             slope,
             "Differentiate the accumulation function twice. Which feature of the graph remains?",
-            rf"By the fundamental theorem, $g''({t})=f'({t})$. The slope from $x={left}$ to $x={right}$ is ${slope}$.",
+            rf"By the fundamental theorem, $g''({query})=f'({query})$. " + reason,
             3,
         ),
     ]
@@ -225,7 +258,12 @@ def _phys_world(rng):
                 "points": [[x, sign * y] for x, y in points],
             }
         )
-    world = {"kind": "graph", "graphs": graphs, "params": params, "intro": _phys_intro(order, v0)}
+    world = {
+        "kind": "graph",
+        "graphs": graphs,
+        "params": params,
+        "intro": _phys_intro(order, v0),
+    }
     mode = "offset" if offset else "origin"
     return world, f"motion:{shape}:{order}:{mode}"
 
@@ -281,7 +319,8 @@ def _phys_parts(world, audit):
         "options": options,
         "answer": answer,
         "constructed": [
-            {"label": label, "answer": str(correct[axis])} for label, axis in zip("ABC", order)
+            {"label": label, "answer": str(correct[axis])}
+            for label, axis in zip("ABC", order)
         ],
         "hint": "Check the vertical axes. Velocity may require a slope, a direct reading, or a signed area.",
         "explanation": (
@@ -309,7 +348,9 @@ def generate(course: str, seed: int) -> dict:
         raise ValueError(f"unknown graph course: {course}")
     rng = Random(seed)
     world_fn, parts_fn = (
-        (_math_world, _math_parts) if course == "math125" else (_phys_world, _phys_parts)
+        (_math_world, _math_parts)
+        if course == "math125"
+        else (_phys_world, _phys_parts)
     )
     for _ in range(32):
         try:
@@ -329,7 +370,11 @@ def verify(instance: dict) -> bool:
         if world["kind"] != "graph" or len(graphs) not in (1, 3):
             return False
         for graph in graphs:
-            if any(type(c) is not int or abs(c) > 10 for pair in graph["points"] for c in pair):
+            if any(
+                type(c) is not int or abs(c) > 10
+                for pair in graph["points"]
+                for c in pair
+            ):
                 return False
         if len(graphs) == 1:
             if graphs[0]["xLabel"] != "x" or graphs[0]["yLabel"] != "f(x)":
@@ -352,5 +397,12 @@ def verify(instance: dict) -> bool:
                     return False
             expected = _phys_parts(world, True)
         return expected == instance["parts"]
-    except (ArithmeticError, IndexError, KeyError, TypeError, ValueError, StopIteration):
+    except (
+        ArithmeticError,
+        IndexError,
+        KeyError,
+        TypeError,
+        ValueError,
+        StopIteration,
+    ):
         return False

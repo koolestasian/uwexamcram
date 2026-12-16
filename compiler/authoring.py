@@ -15,7 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 OPERATIONS = {
     "cse351": ("layout", "reorder", "expression", "address"),
-    "math125": ("signed-area", "riemann-limit", "accumulation-argmax", "accumulation-curvature"),
+    "math125": (
+        "signed-area",
+        "riemann-limit",
+        "accumulation-argmax",
+        "accumulation-curvature",
+    ),
     "phys121": ("velocity-tuple", "displacement-offset"),
 }
 
@@ -70,22 +75,46 @@ class Mock:
                 "Using array length for alignment.",
                 "A char array after a pointer.",
             ),
-            "reorder": ("Can a smaller order exist?", "Assuming yes.", "Already minimal."),
-            "expression": ("Copy a field through pointers.", "Using dot.", "Swap source and target."),
+            "reorder": (
+                "Can a smaller order exist?",
+                "Assuming yes.",
+                "Already minimal.",
+            ),
+            "expression": (
+                "Copy a field through pointers.",
+                "Using dot.",
+                "Swap source and target.",
+            ),
             "address": (
                 "Find a later field address.",
                 "Ignoring tail padding.",
                 "Nonzero array index.",
             ),
-            "signed-area": ("Integrate a subinterval.", "Absolute area.", "Two equal opposite lobes."),
-            "riemann-limit": ("Decode a sample width.", "Confusing n and width.", "Non-unit grid."),
-            "accumulation-argmax": ("Locate peak accumulation.", "Peak height.", "Endpoint wins."),
+            "signed-area": (
+                "Integrate a subinterval.",
+                "Absolute area.",
+                "Two equal opposite lobes.",
+            ),
+            "riemann-limit": (
+                "Decode a sample width.",
+                "Confusing n and width.",
+                "Non-unit grid.",
+            ),
+            "accumulation-argmax": (
+                "Locate peak accumulation.",
+                "Peak height.",
+                "Endpoint wins.",
+            ),
             "accumulation-curvature": (
                 "Identify the local slope.",
                 "Reading height.",
                 "Descending line.",
             ),
-            "velocity-tuple": ("Compare three velocities.", "Using height for all.", "Negative slope."),
+            "velocity-tuple": (
+                "Compare three velocities.",
+                "Using height for all.",
+                "Negative slope.",
+            ),
             "displacement-offset": (
                 "Recover final position.",
                 "Dropping the offset.",
@@ -95,8 +124,14 @@ class Mock:
         parts = []
         for op in OPERATIONS[brief.course]:
             prompt, pitfall, edge = ideas[op]
-            parts.append(Suggestion(operation=op, prompt_idea=prompt, pitfall=pitfall, edge_case=edge))
-        return Reply(Draft(title=brief.objective[:100], parts=parts).model_dump_json(), 0, 0)
+            parts.append(
+                Suggestion(
+                    operation=op, prompt_idea=prompt, pitfall=pitfall, edge_case=edge
+                )
+            )
+        return Reply(
+            Draft(title=brief.objective[:100], parts=parts).model_dump_json(), 0, 0
+        )
 
 
 class OpenAI:
@@ -156,7 +191,9 @@ class OpenAI:
         message = choice["message"]
         ok = choice["finish_reason"] == "stop" and not message.get("refusal")
         return Reply(
-            message.get("content") if ok else None, usage["prompt_tokens"], usage["completion_tokens"]
+            message.get("content") if ok else None,
+            usage["prompt_tokens"],
+            usage["completion_tokens"],
         )
 
 
@@ -167,7 +204,10 @@ async def propose(brief: Brief, provider: Provider) -> dict:
     counts = (response.input_tokens, response.output_tokens)
     if any(type(n) is not int or n < 0 for n in counts):
         raise ValueError("Invalid provider usage")
-    cost = sum(n * price for n, price in zip(counts, provider.rates, strict=True)) / 1_000_000
+    cost = (
+        sum(n * price for n, price in zip(counts, provider.rates, strict=True))
+        / 1_000_000
+    )
     record = {
         "course": brief.course,
         "brief_sha256": sha256(brief.model_dump_json().encode()).hexdigest(),
@@ -181,7 +221,9 @@ async def propose(brief: Brief, provider: Provider) -> dict:
         draft = Draft.model_validate_json(response.content or "")
         if tuple(part.operation for part in draft.parts) != OPERATIONS[brief.course]:
             raise ValueError("Missing, reordered or unknown operations")
-        fields = [draft.title] + [v for p in draft.parts for v in p.model_dump().values()]
+        fields = [draft.title] + [
+            v for p in draft.parts for v in p.model_dump().values()
+        ]
         if any(not v or len(v) > 500 for v in fields):
             raise ValueError("Empty or oversized text")
     except ValueError:
@@ -196,10 +238,19 @@ def main():
     args = parser.parse_args()
     try:
         brief = Brief.model_validate_json(args.brief.read_text("utf-8-sig"))
-        result = asyncio.run(propose(brief, OpenAI() if args.provider == "openai" else Mock()))
+        result = asyncio.run(
+            propose(brief, OpenAI() if args.provider == "openai" else Mock())
+        )
     except ValidationError:
         parser.error("Invalid brief. Check docs/authoring.md")
-    except (ValueError, OSError, http.client.HTTPException, KeyError, IndexError, TypeError):
+    except (
+        ValueError,
+        OSError,
+        http.client.HTTPException,
+        KeyError,
+        IndexError,
+        TypeError,
+    ):
         parser.error(
             "Request failed. Check local file, approval, credentials and provider usage before retrying"
         )

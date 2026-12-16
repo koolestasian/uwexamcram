@@ -1,0 +1,39 @@
+{
+  "id": "math125",
+  "version": 1,
+  "code": "MATH 125",
+  "title": "Calculus II",
+  "topic": "Accumulation & area",
+  "assessment": "Final exam",
+  "engine": "graph",
+  "operations": [
+    "signed-area",
+    "riemann-limit",
+    "accumulation-argmax",
+    "accumulation-curvature"
+  ],
+  "offering": "Autumn 2024 · Common final Q3",
+  "scope": "One graph, four tasks. Checks final values only. Practice writing out the supporting work on paper.",
+  "reference": "Area below the axis counts negatively. A Riemann sum uses sample heights times step width. For an accumulation function, the first derivative is the height and the second is the slope.",
+  "lesson": "Suppose f falls linearly from 2 to −2 on [0,4]. The two triangles have signed areas 2 and −2. The integral is zero. The accumulated area peaks at x = 2, where the height changes from positive to negative.",
+  "tip": "Check both endpoints as well as interior turning points. To read a slope, divide the vertical change by the horizontal change.",
+  "relevance": "Course-level",
+  "license": "CC-BY-4.0",
+  "origin": "original",
+  "sources": [
+    {
+      "id": "math125-1",
+      "url": "https://sites.math.washington.edu/~m125/",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    },
+    {
+      "id": "math125-2",
+      "url": "https://sites.math.washington.edu/~m125/Quizzes/week10/125finalA24.pdf#page=5",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    }
+  ]
+}

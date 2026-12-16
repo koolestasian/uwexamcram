@@ -1,0 +1,39 @@
+{
+  "id": "cse351",
+  "version": 1,
+  "code": "CSE 351",
+  "title": "Hardware & Software Interface",
+  "topic": "Structs & alignment",
+  "assessment": "Final exam",
+  "engine": "memory",
+  "operations": [
+    "layout",
+    "reorder",
+    "expression",
+    "address"
+  ],
+  "offering": "Winter 2026 · Garza · Final F6",
+  "scope": "Field layout, padding, optimal order, pointer access and array stride. Address calculation is additional transfer practice.",
+  "reference": "On x86-64 System V, char, short, int and pointers align to 1, 2, 4 and 8 bytes. An array aligns like a single element. Round the final size up to the largest alignment.",
+  "lesson": "For { char a; int b; short c; }, a starts at 0. Leave bytes 1–3 empty so b starts at 4. After b, place c at 8. Bytes 10–11 round the stride up to 12. Reordering to b, c, a needs only 8 bytes.",
+  "tip": "For an array of pointers, read a field with rows[0]->tag. For contiguous records, use base + index × stride + field offset.",
+  "relevance": "Course-level",
+  "license": "CC-BY-4.0",
+  "origin": "original",
+  "sources": [
+    {
+      "id": "cse351-1",
+      "url": "https://courses.cs.washington.edu/courses/cse351/26au/exams/",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    },
+    {
+      "id": "cse351-2",
+      "url": "https://courses.cs.washington.edu/courses/cse351/past-exams/cse351-26wi-final.pdf#page=9",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    }
+  ]
+}

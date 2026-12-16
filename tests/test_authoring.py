@@ -21,7 +21,9 @@ def test_mock_drafts_are_review_only(course):
     result = asyncio.run(propose(brief, Mock()))
     assert result["status"] == "pending-human-review"
     assert result["estimated_usd"] == "0"
-    assert [p["operation"] for p in result["draft"]["parts"]] == list(OPERATIONS[course])
+    assert [p["operation"] for p in result["draft"]["parts"]] == list(
+        OPERATIONS[course]
+    )
 
 
 @pytest.mark.parametrize(
@@ -48,7 +50,9 @@ def test_processing_requires_permission():
         asyncio.run(propose(Brief(**{**ORIGINAL, "ai_processing": False}), NoCall()))
 
 
-@pytest.mark.parametrize("failure", ["refusal", "extra_key", "bad_operation", "omitted", "malformed"])
+@pytest.mark.parametrize(
+    "failure", ["refusal", "extra_key", "bad_operation", "omitted", "malformed"]
+)
 def test_invalid_outputs_preserve_cost_but_no_draft(failure):
     class Bad(OpenAI):
         async def complete(self, brief):
@@ -67,7 +71,9 @@ def test_invalid_outputs_preserve_cost_but_no_draft(failure):
     assert result["estimated_usd"] == "0.006"
 
 
-@pytest.mark.parametrize("finish,refusal", [("stop", None), ("length", None), ("stop", "refused")])
+@pytest.mark.parametrize(
+    "finish,refusal", [("stop", None), ("length", None), ("stop", "refused")]
+)
 def test_adapter_without_network(monkeypatch, finish, refusal):
     brief = Brief(**ORIGINAL)
     raw = asyncio.run(Mock().complete(brief)).content
@@ -93,7 +99,10 @@ def test_adapter_without_network(monkeypatch, finish, refusal):
                 {
                     "usage": {"prompt_tokens": 10, "completion_tokens": 20},
                     "choices": [
-                        {"finish_reason": finish, "message": {"refusal": refusal, "content": raw}}
+                        {
+                            "finish_reason": finish,
+                            "message": {"refusal": refusal, "content": raw},
+                        }
                     ],
                 }
             ).encode()

@@ -1,0 +1,30 @@
+{
+  "id": "hstaa432",
+  "bank_size": 18,
+  "version": 1,
+  "code": "HSTAA 432",
+  "title": "Pacific Northwest History",
+  "topic": "Historical argument",
+  "assessment": "Essay practice",
+  "engine": "essay",
+  "operations": [
+    "argument"
+  ],
+  "offering": "Spring 2009 · Findlay · Historical example",
+  "scope": "Original essay prompts for building an argument. No current offering alignment or automated grade.",
+  "reference": "Use a clear thesis, connect specific evidence to each claim and address a competing interpretation.",
+  "lesson": "A thesis should explain why change happened. Compare “Railroads changed the region” with “Railroads shifted trading power toward inland producers by lowering the cost of reaching distant buyers.” Test this example against your readings.",
+  "tip": "Identify one source that could challenge your thesis and explain how your argument accommodates it.",
+  "relevance": "Subject-level",
+  "license": "CC-BY-4.0",
+  "origin": "original",
+  "sources": [
+    {
+      "id": "hstaa432-1",
+      "url": "https://faculty.washington.edu/jfindlay/hstaa432_sp09.html",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    }
+  ]
+}

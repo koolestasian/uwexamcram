@@ -21,7 +21,12 @@ def test_fundamental_theorem_fixture():
         "params": {"t": 3, "start": 0, "end": 3, "lower": 0, "upper": 6, "scale": 1},
     }
     for audit in (False, True):
-        assert [p["answer"] for p in graphs._math_parts(world, audit)] == ["5", "0", "3", "-2"]
+        assert [p["answer"] for p in graphs._math_parts(world, audit)] == [
+            "5",
+            "0",
+            "3",
+            "-2",
+        ]
 
 
 def test_velocity_fixture():
@@ -49,6 +54,8 @@ def test_ten_thousand_variants(course):
                 assert len(set(part["options"])) == len(part["options"]) == 5
                 slots.add(part["options"].index(part["answer"]))
                 assert len(part["constructed"]) == 3
+            elif part["answer"] == "DNE":
+                assert part["id"] == "D" and "corner" in item["world"]["params"]
             else:
                 assert str(Fraction(part["answer"])) == part["answer"]
     assert len(fingerprints) >= 6

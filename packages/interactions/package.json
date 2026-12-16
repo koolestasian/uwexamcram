@@ -1,0 +1,6 @@
+{
+  "name": "@uwexamcram/interactions",
+  "private": true,
+  "type": "module",
+  "exports": "./index.tsx"
+}

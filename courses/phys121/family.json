@@ -1,0 +1,44 @@
+{
+  "id": "phys121",
+  "version": 1,
+  "code": "PHYS 121",
+  "title": "Mechanics",
+  "topic": "Motion graphs",
+  "assessment": "Midterm 1",
+  "engine": "graph",
+  "operations": [
+    "velocity-tuple",
+    "displacement-offset"
+  ],
+  "offering": "Spring and Winter 2026 · Midterm 1",
+  "scope": "Velocity from different graph types and position from a velocity graph. No coverage of other mechanics topics.",
+  "reference": "The slope of a position graph is velocity. Area under velocity is displacement. Area under acceleration is change in velocity. Add the initial value after integrating.",
+  "lesson": "A constant acceleration of −2 m/s² for 3 seconds changes velocity by −6 m/s. Starting at 4 m/s gives −2 m/s. A velocity graph would give the final value directly.",
+  "tip": "Before computing, read the vertical axis and decide whether you need height, slope or area.",
+  "relevance": "Course-level",
+  "license": "CC-BY-4.0",
+  "origin": "original",
+  "sources": [
+    {
+      "id": "phys121-1",
+      "url": "https://phys.washington.edu/course-exam-archive",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    },
+    {
+      "id": "phys121-2",
+      "url": "https://phys.washington.edu/sites/phys/files/documents/exams/121_M1_SP2026.pdf#page=3",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    },
+    {
+      "id": "phys121-3",
+      "url": "https://phys.washington.edu/sites/phys/files/documents/exams/121_M1_WI2026.pdf#page=1",
+      "access": "link-only",
+      "purpose": "development",
+      "observed": "2026-12-15"
+    }
+  ]
+}

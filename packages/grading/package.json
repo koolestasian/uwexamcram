@@ -1,0 +1,6 @@
+{
+  "name": "@uwexamcram/grading",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

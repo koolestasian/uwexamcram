@@ -5,11 +5,19 @@ import random
 import re
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 
 # All ABI values are (total byte count, required alignment in bytes).
 _TYPES = {
-    "int *": (8, 8), "double": (8, 8), "int": (4, 4), "short": (2, 2),
-    "char": (1, 1), "char[3]": (3, 1), "char[5]": (5, 1), "short[3]": (6, 2),
+    "int *": (8, 8),
+    "double": (8, 8),
+    "int": (4, 4),
+    "short": (2, 2),
+    "char": (1, 1),
+    "char[3]": (3, 1),
+    "char[5]": (5, 1),
+    "short[3]": (6, 2),
 }
 _NAMES = "cnsab"
 _INTRO = (
@@ -22,7 +30,7 @@ _INTRO = (
 
 def _field(name, t):
     size, align = _TYPES[t]
-    return dict(name=name, type=t, size=size, align=align)
+    return {"name": name, "type": t, "size": size, "align": align}
 
 
 def _declaration(f):
@@ -32,9 +40,13 @@ def _declaration(f):
 
 
 def _struct(fields, tag):
-    return "struct " + tag + " {\n" + "".join(
-        "    " + _declaration(f) + "\n" for f in fields
-    ) + "};"
+    return (
+        "struct "
+        + tag
+        + " {\n"
+        + "".join("    " + _declaration(f) + "\n" for f in fields)
+        + "};"
+    )
 
 
 def _layout(fields):
@@ -44,7 +56,12 @@ def _layout(fields):
         cells += [f["name"]] * f["size"]
     tail = -len(cells) % max(f["align"] for f in fields)
     cells += ["tail"] * tail
-    return dict(cells=cells, internal=cells.count("internal"), tail=tail, size=len(cells))
+    return {
+        "cells": cells,
+        "internal": cells.count("internal"),
+        "tail": tail,
+        "size": len(cells),
+    }
 
 
 def _item(fields, layout, order, minimum, dest, src, base, index, member):
@@ -52,56 +69,111 @@ def _item(fields, layout, order, minimum, dest, src, base, index, member):
     size = layout["size"]
     raw = sum(f["size"] for f in fields)
     offset = layout["cells"].index(member)
-    offsets = ", ".join(f"{f['name']} at {layout['cells'].index(f['name'])}" for f in fields)
+    offsets = ", ".join(
+        f"{f['name']} at {layout['cells'].index(f['name'])}" for f in fields
+    )
     assignment = f"items[{dest}]->p = items[{src}]->p;"
     address = base + index * size + offset
-    benefit = ("The original is already optimal." if minimum == size
-               else f"This saves {size - minimum} bytes per entry.")
+    benefit = (
+        "The original is already optimal."
+        if minimum == size
+        else f"This saves {size - minimum} bytes per entry."
+    )
     parts = [
-        dict(id="A", operation="layout", kind="layout", points=4, dependencies=[],
-             prompt="Map each byte to its field, internal padding or tail padding. Find the struct size.",
-             hint="Each field starts at the next available offset divisible by its alignment.",
-             answer=str(size), layout=layout,
-             explanation=f"Start offsets are {offsets}. There are {layout['internal']} internal "
-                         f"and {layout['tail']} tail padding bytes. The total is {size} bytes."),
-        dict(id="B", operation="reorder", kind="reorder", points=2, dependencies=["A"],
-             prompt="Give an optimal field order and the minimum size in bytes. "
-                    "Keep the original order if it is already optimal.",
-             hint="Which fields determine the alignment of the whole struct?",
-             answer=str(minimum), order=order,
-             explanation=f"Fields occupy {raw} bytes and the size must be a multiple of 8. "
-                         f"The order {', '.join(order)} reaches that lower bound of {minimum} bytes. {benefit}"),
-        dict(id="C", operation="expression", kind="expression", points=2, dependencies=[],
-             prompt="Each element of items points to a distinct initialized entry. In one C assignment, "
-                    f"copy the p pointer from entry {src} into entry {dest} (zero-based indices). "
-                    "Leave the pointed-to integers unchanged.",
-             hint="Check the type after indexing items. Do you need the member itself or its pointee?",
-             answer=assignment, destination=dest, source=src,
-             explanation=f"Indexing items gives a struct pointer. Use -> to access its member. "
-                         f"The destination is on the left. {assignment}"),
-        dict(id="D", operation="address", kind="address", points=2, dependencies=["A"],
-             prompt=f"block starts at {base:#x}. What is the hexadecimal address of the first "
-                    f"byte of block[{index}].{member}?",
-             hint="The stride includes any padding at the end of each entry.",
-             answer=hex(address), base=base, index=index, member=member,
-             explanation=f"Base + index × stride + field offset = {base:#x} + "
-                         f"{index} × {size} + {offset} = {address:#x}."),
+        {
+            "id": "A",
+            "operation": "layout",
+            "kind": "layout",
+            "points": 4,
+            "dependencies": [],
+            "prompt": "Map each byte to its field, internal padding or tail padding. Find the struct size.",
+            "hint": "Each field starts at the next available offset divisible by its alignment.",
+            "answer": str(size),
+            "layout": layout,
+            "explanation": f"Start offsets are {offsets}. There are {layout['internal']} internal "
+            f"and {layout['tail']} tail padding bytes. The total is {size} bytes.",
+        },
+        {
+            "id": "B",
+            "operation": "reorder",
+            "kind": "reorder",
+            "points": 2,
+            "dependencies": ["A"],
+            "prompt": "Give an optimal field order and the minimum size in bytes. "
+            "Keep the original order if it is already optimal.",
+            "hint": "Which fields determine the alignment of the whole struct?",
+            "answer": str(minimum),
+            "order": order,
+            "explanation": f"Fields occupy {raw} bytes and the size must be a multiple of 8. "
+            f"The order {', '.join(order)} reaches that lower bound of {minimum} bytes. {benefit}",
+        },
+        {
+            "id": "C",
+            "operation": "expression",
+            "kind": "expression",
+            "points": 2,
+            "dependencies": [],
+            "prompt": "Each element of items points to a distinct initialized entry. In one C assignment, "
+            f"copy the p pointer from entry {src} into entry {dest} (zero-based indices). "
+            "Leave the pointed-to integers unchanged.",
+            "hint": "Check the type after indexing items. Do you need the member itself or its pointee?",
+            "answer": assignment,
+            "destination": dest,
+            "source": src,
+            "explanation": f"Indexing items gives a struct pointer. Use -> to access its member. "
+            f"The destination is on the left. {assignment}",
+        },
+        {
+            "id": "D",
+            "operation": "address",
+            "kind": "address",
+            "points": 2,
+            "dependencies": ["A"],
+            "prompt": f"block starts at {base:#x}. What is the hexadecimal address of the first "
+            f"byte of block[{index}].{member}?",
+            "hint": "The stride includes any padding at the end of each entry.",
+            "answer": hex(address),
+            "base": base,
+            "index": index,
+            "member": member,
+            "explanation": f"Base + index × stride + field offset = {base:#x} + "
+            f"{index} × {size} + {offset} = {address:#x}.",
+        },
     ]
-    code = _struct(fields, "Entry") + "\nstruct Entry *items[6];\nstruct Entry block[8];"
-    shape = ".".join(f"{f['size']}a{f['align']}" for f in fields)
-    return dict(world=dict(kind="memory", fields=fields, intro=_INTRO, code=code),
-                parts=parts, structuralFingerprint=f"memory-{shape}")
+    code = (
+        _struct(fields, "Entry") + "\nstruct Entry *items[6];\nstruct Entry block[8];"
+    )
+    shape = ":".join(
+        [
+            "gap" if layout["internal"] else "contiguous",
+            "tail" if layout["tail"] else "flush",
+            "optimal" if minimum == size else "shrink",
+            "array" if any("[" in f["type"] for f in fields) else "scalar",
+        ]
+    )
+    return {
+        "world": {"kind": "memory", "fields": fields, "intro": _INTRO, "code": code},
+        "parts": parts,
+        "structuralFingerprint": f"memory-{shape}",
+    }
 
 
 def generate(seed: int) -> dict:
     rng = random.Random(str(seed))
     if seed == 0:
-        fields = [_field("p", "int *"), _field("c", "char"), _field("n", "int"), _field("s", "short")]
+        fields = [
+            _field("p", "int *"),
+            _field("c", "char"),
+            _field("n", "int"),
+            _field("s", "short"),
+        ]
     else:
         while True:
             fields = [_field("p", "int *")]
-            fields += [_field(name, rng.choice(tuple(_TYPES)[1:]))
-                       for name in _NAMES[:rng.randint(3, 5)]]
+            fields += [
+                _field(name, rng.choice(tuple(_TYPES)[1:]))
+                for name in _NAMES[: rng.randint(3, 5)]
+            ]
             rng.shuffle(fields)
             if _layout(fields)["size"] <= 40:
                 break
@@ -111,9 +183,17 @@ def generate(seed: int) -> dict:
     dest, src = rng.sample(range(6), 2)
     if seed == 0:
         dest, src = 2, 1
-    return _item(fields, layout, order, _layout(best)["size"], dest, src,
-                 rng.randrange(0x1000, 0xf000, 8), rng.randrange(1, 8),
-                 rng.choice(fields[1:])["name"])
+    return _item(
+        fields,
+        layout,
+        order,
+        _layout(best)["size"],
+        dest,
+        src,
+        rng.randrange(0x1000, 0xF000, 8),
+        rng.randrange(1, 8),
+        rng.choice(fields[1:])["name"],
+    )
 
 
 def _reference(fields):
@@ -129,8 +209,11 @@ def _reference(fields):
         base, _, length = t.partition("[")
         align = widths[base]
         size = align * (int(length[:-1]) if length else 1)
-        if (type(f["size"]) is not int or type(f["align"]) is not int
-                or f != dict(name=name, type=t, size=size, align=align)):
+        if (
+            type(f["size"]) is not int
+            or type(f["align"]) is not int
+            or f != {"name": name, "type": t, "size": size, "align": align}
+        ):
             raise ValueError("Incorrect ABI metadata")
         spans[name] = size, align
 
@@ -142,8 +225,12 @@ def _reference(fields):
         cells.extend([name] * size)
     while len(cells) % 8:
         cells.append("tail")
-    layout = dict(cells=cells, size=len(cells), tail=cells.count("tail"),
-                  internal=cells.count("internal"))
+    layout = {
+        "cells": cells,
+        "size": len(cells),
+        "tail": cells.count("tail"),
+        "internal": cells.count("internal"),
+    }
 
     # Compute every possible stride using bit alignment (all widths are powers of two).
     def stride(order):
@@ -168,7 +255,10 @@ def verify(instance: dict) -> bool:
             return False
         _, b, c, d = instance["parts"]
         order = b["order"]
-        if sorted(order) != sorted(f["name"] for f in fields) or stride(order) != minimum:
+        if (
+            sorted(order) != sorted(f["name"] for f in fields)
+            or stride(order) != minimum
+        ):
             return False
         dest, src = c["destination"], c["source"]
         base, index, member = d["base"], d["index"], d["member"]
@@ -176,7 +266,7 @@ def verify(instance: dict) -> bool:
             return False
         if dest == src or not (0 <= dest < 6 and 0 <= src < 6):
             return False
-        if base % 8 or not 0x1000 <= base < 0xf000 or not 1 <= index < 8:
+        if base % 8 or not 0x1000 <= base < 0xF000 or not 1 <= index < 8:
             return False
         if member not in {f["name"] for f in fields}:
             return False
@@ -184,7 +274,9 @@ def verify(instance: dict) -> bool:
         match = re.fullmatch(r"items\[(\d)\]->p = items\[(\d)\]->p;", c["answer"])
         if not match or tuple(map(int, match.groups())) != (dest, src):
             return False
-        location = (layout["cells"] * (index + 1)).index(member, index * len(layout["cells"]))
+        location = (layout["cells"] * (index + 1)).index(
+            member, index * len(layout["cells"])
+        )
         if int(d["answer"], 16) - base != location:
             return False
         expected = _item(fields, layout, order, minimum, dest, src, base, index, member)
@@ -193,11 +285,28 @@ def verify(instance: dict) -> bool:
         return False
 
 
-def verify_compiler(instances: list[dict]) -> None:
-    """Check generated declarations through C11 static assertions. Never run student code."""
+def compiler_command():
+    if sys.platform == "win32":
+        import ziglang
+
+        root = Path(ziglang.__file__).parent
+        return [
+            str(root / "zig.exe"),
+            "clang",
+            "-target",
+            "x86_64-linux-gnu",
+            "-isystem",
+            str(root / "lib/include"),
+        ]
     compiler = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
     if not compiler:
         raise RuntimeError("C compiler required for release verification")
+    return [compiler]
+
+
+def verify_compiler(instances: list[dict]) -> None:
+    """Check generated declarations through C11 static assertions. Never run student code."""
+    command = compiler_command()
     lines = ["#include <stddef.h>"]
     for i, item in enumerate(instances):
         if not verify(item):
@@ -209,17 +318,33 @@ def verify_compiler(instances: list[dict]) -> None:
         lines.append(item["world"]["code"])
         lines.append(_struct([by_name[name] for name in b["order"]], "Best"))
         lines.append(c["answer"])
-        lines.append(f'_Static_assert(sizeof(struct Entry) == {a["answer"]}, "stride");')
-        lines.append(f'_Static_assert(_Alignof(struct Entry) == 8, "alignment");')
-        lines.append(f'_Static_assert(sizeof(struct Best) == {b["answer"]}, "minimum");')
+        lines.append(
+            f'_Static_assert(sizeof(struct Entry) == {a["answer"]}, "stride");'
+        )
+        lines.append('_Static_assert(_Alignof(struct Entry) == 8, "alignment");')
+        lines.append(
+            f'_Static_assert(sizeof(struct Best) == {b["answer"]}, "minimum");'
+        )
         for name, f in by_name.items():
             start = a["layout"]["cells"].index(name)
-            lines.append(f'_Static_assert(offsetof(struct Entry, {name}) == {start}, "offset");')
-            lines.append(f'_Static_assert(sizeof(block[0].{name}) == {f["size"]}, "width");')
-        lines.append(f'_Static_assert({d["base"]} + {d["index"]} * sizeof(block[0]) + '
-                     f'offsetof(struct Entry, {d["member"]}) == {d["answer"]}, "address");')
+            lines.append(
+                f'_Static_assert(offsetof(struct Entry, {name}) == {start}, "offset");'
+            )
+            lines.append(
+                f'_Static_assert(sizeof(block[0].{name}) == {f["size"]}, "width");'
+            )
+        lines.append(
+            f"_Static_assert({d['base']} + {d['index']} * sizeof(block[0]) + "
+            f'offsetof(struct Entry, {d["member"]}) == {d["answer"]}, "address");'
+        )
         lines.append("}")
-    result = subprocess.run([compiler, "-std=c11", "-pedantic-errors", "-fsyntax-only", "-x", "c", "-"],
-                            input="\n".join(lines) + "\n", text=True, capture_output=True, timeout=60)
+    result = subprocess.run(
+        [*command, "-std=c11", "-pedantic-errors", "-fsyntax-only", "-x", "c", "-"],
+        input="\n".join(lines) + "\n",
+        check=False,
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
     if result.returncode:
         raise ValueError(f"C verification failed: {result.stderr[:2000]}")

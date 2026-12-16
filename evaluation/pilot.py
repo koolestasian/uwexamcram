@@ -110,7 +110,20 @@ def allocate(study: Study, seed: int) -> Allocation:
 
 
 # t_(.975, df) for the possible 1..11 df in this matched pilot. NIST EDA 1.3.6.7.2.
-T975 = (None, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201)
+T975 = (
+    None,
+    12.706,
+    4.303,
+    3.182,
+    2.776,
+    2.571,
+    2.447,
+    2.365,
+    2.306,
+    2.262,
+    2.228,
+    2.201,
+)
 
 
 def adjusted(x: list[float], y: list[float]) -> dict:
@@ -124,7 +137,9 @@ def adjusted(x: list[float], y: list[float]) -> dict:
         return {"reason": "Baseline effect is inseparable from treatment"}
     fit = ss >= 1e-12
     df = n - (2 if fit else 1)
-    slope = sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True)) / ss if fit else 0
+    slope = (
+        sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True)) / ss if fit else 0
+    )
     intercept = my - slope * mx
     mse = sum((a * slope + intercept - b) ** 2 for a, b in zip(x, y, strict=True)) / df
     se = math.sqrt(mse * (1 / n + (mx * mx / ss if fit else 0)))
@@ -141,9 +156,15 @@ def report(study: Study, allocation: Allocation, scores: list[Score]) -> dict:
     if allocation != allocate(study, allocation.seed):
         raise ValueError("Study or assignments changed since allocation")
     observed = {s.id: s for s in scores}
-    if len(observed) != len(scores) or not observed.keys() <= {p.id for p in study.roster}:
+    if len(observed) != len(scores) or not observed.keys() <= {
+        p.id for p in study.roster
+    }:
         raise ValueError("Unknown or duplicate score ID")
-    complete = [p for p in allocation.pairs if p.app.id in observed and p.comparison.id in observed]
+    complete = [
+        p
+        for p in allocation.pairs
+        if p.app.id in observed and p.comparison.id in observed
+    ]
     result = {
         "course": allocation.course,
         "complete_pairs": len(complete),
@@ -182,14 +203,22 @@ def main():
             with args.allocation.open("x", encoding="utf-8") as handle:
                 handle.write(allocation.model_dump_json(indent=2))
         else:
-            allocation = Allocation.model_validate_json(args.allocation.read_text("utf-8-sig"))
-            scores = TypeAdapter(list[Score]).validate_json(args.scores.read_text("utf-8-sig"))
+            allocation = Allocation.model_validate_json(
+                args.allocation.read_text("utf-8-sig")
+            )
+            scores = TypeAdapter(list[Score]).validate_json(
+                args.scores.read_text("utf-8-sig")
+            )
             print(json.dumps(report(study, allocation, scores), indent=2))
     except FileExistsError:
         parser.error("Allocation file already exists. Keep the original assignments.")
     except (OSError, ValueError) as error:
         # Avoid printing private participant values from validation errors.
-        reason = str(error) if type(error) is ValueError else "Invalid or inaccessible study files"
+        reason = (
+            str(error)
+            if type(error) is ValueError
+            else "Invalid or inaccessible study files"
+        )
         parser.error(reason)
 
 
