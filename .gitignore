@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.tools/
+test-results/
+playwright-report/
+apps/web/public/packs/
+.env*
+private/
