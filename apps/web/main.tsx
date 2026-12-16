@@ -46,11 +46,11 @@ const icons: Record<string, typeof Cpu> = {
   hstaa432: Landmark,
 };
 const browse = (to: string) => {
-  history.pushState(null, "", to);
+  history.pushState(null, "", import.meta.env.BASE_URL + to.replace(/^\//, ""));
   window.dispatchEvent(new Event("popstate"));
   window.scrollTo(0, 0);
 };
-const here = () => location.pathname.split("/").slice(1, 3);
+const here = () => location.pathname.slice(import.meta.env.BASE_URL.length).split("/").slice(0, 2);
 function App() {
   const [courses, setCourses] = useState<Course[]>([]),
     [records, setRecords] = useState<Records>({}),
@@ -266,8 +266,8 @@ function App() {
         <>
           <header>
             <div className="wrap row between">
-              <a className="brand row" href="/">
-                <img src="/mark.svg" alt="" />
+            <a className="brand row" href={import.meta.env.BASE_URL}>
+                <img src={import.meta.env.BASE_URL + "mark.svg"} alt="" />
                 uwexamcram
               </a>
               <div className="row headtools">
@@ -614,4 +614,4 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(<App />);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js");
+  navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js");

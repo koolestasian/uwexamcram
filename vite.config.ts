@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 export default defineConfig({
   root: "apps/web",
+  base: process.env.GITHUB_PAGES ? "/uwexamcram/" : "/",
   build: { rollupOptions: { output: { manualChunks: { katex: ["katex"] } } } },
   plugins: [
     react(),
@@ -25,16 +26,20 @@ export default defineConfig({
         for (const url of urls)
           hash.update(url).update(readFileSync(dir + url));
         const script = readFileSync("apps/web/service-worker.js", "utf8");
+        const base = process.env.GITHUB_PAGES ? "/uwexamcram/" : "/";
         const version = hash.update(script).digest("hex").slice(0, 16);
         writeFileSync(
           dir + "/sw.js",
           'const version="uwexam-' +
             version +
-            '", assets=' +
-            JSON.stringify(urls) +
+            '", base=' +
+            JSON.stringify(base) +
+            ", assets=" +
+            JSON.stringify(urls.map((url) => base + url.slice(1))) +
             ";\n" +
             script,
         );
+        writeFileSync(dir + "/404.html", readFileSync(dir + "/index.html"));
       },
     },
   ],

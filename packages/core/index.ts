@@ -217,7 +217,7 @@ export function selectNext(
   return pool.map((q) => ({ q, v: value(q) })).sort((a, b) => b.v - a.v)[0].q;
 }
 export async function loadPack(course: Course) {
-  const raw = await (await fetch("/packs/" + course.file)).arrayBuffer();
+  const raw = await (await fetch(import.meta.env.BASE_URL + "packs/" + course.file)).arrayBuffer();
   if (crypto.subtle) {
     const digest = Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", raw)),
@@ -232,7 +232,7 @@ export async function loadPack(course: Course) {
   return data.items;
 }
 export const readIndex = async () =>
-  CourseSchema.array().parse(await (await fetch("/packs/index.json")).json());
+  CourseSchema.array().parse(await (await fetch(import.meta.env.BASE_URL + "packs/index.json")).json());
 const db = () =>
   openDB("uwexamcram", 1, {
     upgrade(db) {
